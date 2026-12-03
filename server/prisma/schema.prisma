@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         String     @default("ADMIN")
+  createdAt    DateTime   @default(now())
+  tasks        Task[]
+  auditLogs    AuditLog[]
+}
+
+model Agent {
+  id                 String   @id @default(cuid())
+  name               String   @unique
+  type               String   @unique
+  description        String
+  isSensitiveDefault Boolean  @default(false)
+  status             String   @default("ACTIVE")
+  createdAt          DateTime @default(now())
+  tasks              Task[]
+}
+
+model Task {
+  id           String     @id @default(cuid())
+  title        String
+  description  String
+  agentId      String
+  agent        Agent      @relation(fields: [agentId], references: [id])
+  createdById  String
+  createdBy    User       @relation(fields: [createdById], references: [id])
+  isSensitive  Boolean    @default(false)
+  currentState String     @default("A")
+  draft        String     @default("")
+  draftVersion Int        @default(1)
+  status       String     @default("IN_PROGRESS")
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  taskId    String
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  fromState String?
+  toState   String
+  action    String
+  note      String   @default("")
+  actorId   String
+  actorType String   @default("USER")
+  actorName String   @default("")
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model GraphNode {
+  code        String      @id
+  label       String
+  description String
+  heuristic   Int         @default(0)
+  isInitial   Boolean     @default(false)
+  isGoal      Boolean     @default(false)
+  outgoing    GraphEdge[] @relation("FromNode")
+  incoming    GraphEdge[] @relation("ToNode")
+}
+
+model GraphEdge {
+  id       String    @id @default(cuid())
+  fromCode String
+  toCode   String
+  cost     Int
+  order    Int       @default(0)
+  fromNode GraphNode @relation("FromNode", fields: [fromCode], references: [code])
+  toNode   GraphNode @relation("ToNode", fields: [toCode], references: [code])
+
+  @@unique([fromCode, toCode])
+}
