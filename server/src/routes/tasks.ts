@@ -12,6 +12,12 @@ const router = Router();
 
 router.use(requireAuth);
 
+const taskDetailInclude = {
+  agent: true,
+  createdBy: { select: { id: true, name: true, email: true } },
+  auditLogs: { orderBy: { createdAt: 'asc' as const } },
+};
+
 const createTaskSchema = z.object({
   title: z.string().trim().min(2, 'Task title must be at least 2 characters.').max(200),
   description: z.string().trim().max(2000).optional().default(''),
@@ -122,11 +128,7 @@ router.post('/', async (req: AuthenticatedRequest, res, next) => {
 
       return tx.task.findUnique({
         where: { id: finalTask.id },
-        include: {
-          agent: true,
-          createdBy: { select: { id: true, name: true, email: true } },
-          auditLogs: { orderBy: { createdAt: 'asc' } },
-        },
+        include: taskDetailInclude,
       });
     });
 
@@ -140,11 +142,7 @@ router.get('/:id', async (req, res, next) => {
   try {
     const task = await prisma.task.findUnique({
       where: { id: String(req.params.id) },
-      include: {
-        agent: true,
-        createdBy: { select: { id: true, name: true, email: true } },
-        auditLogs: { orderBy: { createdAt: 'asc' } },
-      },
+      include: taskDetailInclude,
     });
 
     if (!task) {
@@ -205,11 +203,7 @@ router.post('/:id/advance', async (req: AuthenticatedRequest, res, next) => {
 
       return tx.task.findUnique({
         where: { id: existing.id },
-        include: {
-          agent: true,
-          createdBy: { select: { id: true, name: true, email: true } },
-          auditLogs: { orderBy: { createdAt: 'asc' } },
-        },
+        include: taskDetailInclude,
       });
     });
 
@@ -275,11 +269,7 @@ router.post('/:id/approve', async (req: AuthenticatedRequest, res, next) => {
 
       return tx.task.findUnique({
         where: { id: existing.id },
-        include: {
-          agent: true,
-          createdBy: { select: { id: true, name: true, email: true } },
-          auditLogs: { orderBy: { createdAt: 'asc' } },
-        },
+        include: taskDetailInclude,
       });
     });
 
@@ -341,11 +331,7 @@ router.post('/:id/reject', async (req: AuthenticatedRequest, res, next) => {
 
       return tx.task.findUnique({
         where: { id: existing.id },
-        include: {
-          agent: true,
-          createdBy: { select: { id: true, name: true, email: true } },
-          auditLogs: { orderBy: { createdAt: 'asc' } },
-        },
+        include: taskDetailInclude,
       });
     });
 

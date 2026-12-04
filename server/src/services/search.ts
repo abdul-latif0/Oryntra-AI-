@@ -266,27 +266,36 @@ function runDFS(adj: AdjacencyList, start: string, goal: string): SearchResult {
   };
 }
 
-function runAStar(
+interface PriorityOpenItem {
+  node: string;
+  g: number;
+  h: number;
+  f: number;
+  path: string[];
+}
+
+function toFrontierEntries(openList: PriorityOpenItem[]): FrontierEntry[] {
+  return openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path }));
+}
+
+function runCostPrioritySearch(
+  algorithm: 'UCS' | 'ASTAR',
   adj: AdjacencyList,
   heuristics: Record<string, number>,
   start: string,
   goal: string
 ): SearchResult {
-  interface OpenItem {
-    node: string;
-    g: number;
-    h: number;
-    f: number;
-    path: string[];
-  }
-
-  const startH = heuristics[start] ?? 0;
-  let openList: OpenItem[] = [{ node: start, g: 0, h: startH, f: startH, path: [start] }];
+  const isAStar = algorithm === 'ASTAR';
+  const startH = isAStar ? heuristics[start] ?? 0 : 0;
+  let openList: PriorityOpenItem[] = [{ node: start, g: 0, h: startH, f: startH, path: [start] }];
   const bestG: Record<string, number> = { [start]: 0 };
   const closedSet = new Set<string>();
   const visitedOrder: string[] = [];
   const consideredMap = new Map<string, ConsideredNodeRow>();
   consideredMap.set(start, { node: start, g: 0, h: startH, f: startH, status: 'OPEN' });
+
+  const sortOpen = () =>
+    openList.sort((a, b) => (a.f !== b.f ? a.f - b.f : isAStar ? a.h - b.h : 0));
 
   const steps: SearchStep[] = [];
   let foundPath: string[] = [];
@@ -294,16 +303,18 @@ function runAStar(
   steps.push({
     stepNumber: 1,
     currentNode: null,
-    action: 'Initialize Open List',
-    note: `Initialize A* open list with ${start} (g=0, h=${startH}, f=${startH}).`,
-    frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+    action: isAStar ? 'Initialize Open List' : 'Initialize Priority Queue',
+    note: isAStar
+      ? `Initialize A* open list with ${start} (g=0, h=${startH}, f=${startH}).`
+      : `Initialize Uniform Cost Search (UCS) priority queue with ${start} (g=0).`,
+    frontier: toFrontierEntries(openList),
     visited: [],
     currentPath: [],
     consideredNodes: Array.from(consideredMap.values()),
   });
 
   while (openList.length > 0) {
-    openList.sort((a, b) => (a.f !== b.f ? a.f - b.f : a.h - b.h));
+    sortOpen();
     const current = openList.shift()!;
     if (closedSet.has(current.node)) continue;
 
@@ -323,8 +334,10 @@ function runAStar(
         stepNumber: steps.length + 1,
         currentNode: current.node,
         action: `Goal Reached (${goal})`,
-        note: `Selected ${current.node} with lowest f=${current.f} (g=${current.g}, h=${current.h}). Goal reached!`,
-        frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+        note: isAStar
+          ? `Selected ${current.node} with lowest f=${current.f} (g=${current.g}, h=${current.h}). Goal reached!`
+          : `Popped ${current.node} with lowest path cost g=${current.g}. Goal reached!`,
+        frontier: toFrontierEntries(openList),
         visited: [...visitedOrder],
         currentPath: foundPath,
         consideredNodes: Array.from(consideredMap.values()),
@@ -344,35 +357,32 @@ function runAStar(
     for (const edge of adj[current.node] || []) {
       if (closedSet.has(edge.to)) continue;
       const g = current.g + edge.cost;
-      const h = heuristics[edge.to] ?? 0;
+      const h = isAStar ? heuristics[edge.to] ?? 0 : 0;
       const f = g + h;
 
       if (bestG[edge.to] === undefined || g < bestG[edge.to]) {
         bestG[edge.to] = g;
         openList = openList.filter((o) => o.node !== edge.to);
-        openList.push({
-          node: edge.to,
-          g,
-          h,
-          f,
-          path: [...current.path, edge.to],
-        });
+        openList.push({ node: edge.to, g, h, f, path: [...current.path, edge.to] });
         consideredMap.set(edge.to, { node: edge.to, g, h, f, status: 'OPEN' });
-        updates.push(`${edge.to}(g=${g},h=${h},f=${f})`);
+        updates.push(isAStar ? `${edge.to}(g=${g},h=${h},f=${f})` : `${edge.to}(g=${g})`);
       }
     }
 
-    openList.sort((a, b) => (a.f !== b.f ? a.f - b.f : a.h - b.h));
+    sortOpen();
 
     steps.push({
       stepNumber: steps.length + 1,
       currentNode: current.node,
-      action: `Expand ${current.node} (f=${current.f})`,
-      note:
-        updates.length > 0
+      action: isAStar ? `Expand ${current.node} (f=${current.f})` : `Expand ${current.node} (g=${current.g})`,
+      note: isAStar
+        ? updates.length > 0
           ? `Expanded ${current.node} (g=${current.g}, h=${current.h}, f=${current.f}). Updated open list: ${updates.join(', ')}.`
-          : `Expanded ${current.node} (g=${current.g}, h=${current.h}, f=${current.f}). No new open nodes added.`,
-      frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+          : `Expanded ${current.node} (g=${current.g}, h=${current.h}, f=${current.f}). No new open nodes added.`
+        : updates.length > 0
+          ? `Expanded ${current.node} (g=${current.g}). Updated priority queue: ${updates.join(', ')}.`
+          : `Expanded ${current.node} (g=${current.g}). No lower-cost neighbors added.`,
+      frontier: toFrontierEntries(openList),
       visited: [...visitedOrder],
       currentPath: current.path,
       consideredNodes: Array.from(consideredMap.values()),
@@ -383,7 +393,7 @@ function runAStar(
   const optimalCost = findOptimalCost(adj, start, goal);
 
   return {
-    algorithm: 'ASTAR',
+    algorithm,
     start,
     goal,
     path: foundPath,
@@ -401,16 +411,8 @@ function runHeuristicSearch(
   start: string,
   goal: string
 ): SearchResult {
-  interface OpenItem {
-    node: string;
-    g: number;
-    h: number;
-    f: number;
-    path: string[];
-  }
-
   const startH = heuristics[start] ?? 0;
-  const openList: OpenItem[] = [{ node: start, g: 0, h: startH, f: startH, path: [start] }];
+  const openList: PriorityOpenItem[] = [{ node: start, g: 0, h: startH, f: startH, path: [start] }];
   const discovered = new Set<string>([start]);
   const visitedOrder: string[] = [];
   const consideredMap = new Map<string, ConsideredNodeRow>();
@@ -424,7 +426,7 @@ function runHeuristicSearch(
     currentNode: null,
     action: 'Initialize Open List',
     note: `Initialize Heuristic Search (Greedy Best-First) open list with ${start} (h=${startH}).`,
-    frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+    frontier: toFrontierEntries(openList),
     visited: [],
     currentPath: [],
     consideredNodes: Array.from(consideredMap.values()),
@@ -449,7 +451,7 @@ function runHeuristicSearch(
         currentNode: current.node,
         action: `Goal Reached (${goal})`,
         note: `Selected ${current.node} with lowest heuristic h=${current.h} (path cost g=${current.g}). Goal reached!`,
-        frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+        frontier: toFrontierEntries(openList),
         visited: [...visitedOrder],
         currentPath: foundPath,
         consideredNodes: Array.from(consideredMap.values()),
@@ -472,13 +474,7 @@ function runHeuristicSearch(
       const g = current.g + edge.cost;
       const h = heuristics[edge.to] ?? 0;
 
-      openList.push({
-        node: edge.to,
-        g,
-        h,
-        f: h,
-        path: [...current.path, edge.to],
-      });
+      openList.push({ node: edge.to, g, h, f: h, path: [...current.path, edge.to] });
       consideredMap.set(edge.to, { node: edge.to, g, h, f: h, status: 'OPEN' });
       added.push(`${edge.to}(h=${h})`);
     }
@@ -493,7 +489,7 @@ function runHeuristicSearch(
         added.length > 0
           ? `Expanded ${current.node} (h=${current.h}, g=${current.g}). Enqueued undiscovered neighbor(s) ordered by h: ${added.join(', ')}.`
           : `Expanded ${current.node} (h=${current.h}, g=${current.g}). No new undiscovered neighbors.`,
-      frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+      frontier: toFrontierEntries(openList),
       visited: [...visitedOrder],
       currentPath: current.path,
       consideredNodes: Array.from(consideredMap.values()),
@@ -505,127 +501,6 @@ function runHeuristicSearch(
 
   return {
     algorithm: 'HEURISTIC',
-    start,
-    goal,
-    path: foundPath,
-    totalCost,
-    nodesExpanded: visitedOrder.length,
-    expansionOrder: visitedOrder,
-    isOptimal: totalCost === optimalCost,
-    steps,
-  };
-}
-
-function runUniformCostSearch(adj: AdjacencyList, start: string, goal: string): SearchResult {
-  interface OpenItem {
-    node: string;
-    g: number;
-    h: number;
-    f: number;
-    path: string[];
-  }
-
-  let openList: OpenItem[] = [{ node: start, g: 0, h: 0, f: 0, path: [start] }];
-  const bestG: Record<string, number> = { [start]: 0 };
-  const closedSet = new Set<string>();
-  const visitedOrder: string[] = [];
-  const consideredMap = new Map<string, ConsideredNodeRow>();
-  consideredMap.set(start, { node: start, g: 0, h: 0, f: 0, status: 'OPEN' });
-
-  const steps: SearchStep[] = [];
-  let foundPath: string[] = [];
-
-  steps.push({
-    stepNumber: 1,
-    currentNode: null,
-    action: 'Initialize Priority Queue',
-    note: `Initialize Uniform Cost Search (UCS) priority queue with ${start} (g=0).`,
-    frontier: openList.map((o) => ({ node: o.node, g: o.g, f: o.f, path: o.path })),
-    visited: [],
-    currentPath: [],
-    consideredNodes: Array.from(consideredMap.values()),
-  });
-
-  while (openList.length > 0) {
-    openList.sort((a, b) => a.g - b.g);
-    const current = openList.shift()!;
-    if (closedSet.has(current.node)) continue;
-
-    closedSet.add(current.node);
-    visitedOrder.push(current.node);
-
-    if (current.node === goal) {
-      foundPath = current.path;
-      consideredMap.set(current.node, {
-        node: current.node,
-        g: current.g,
-        h: 0,
-        f: current.g,
-        status: 'GOAL',
-      });
-      steps.push({
-        stepNumber: steps.length + 1,
-        currentNode: current.node,
-        action: `Goal Reached (${goal})`,
-        note: `Popped ${current.node} with lowest path cost g=${current.g}. Goal reached!`,
-        frontier: openList.map((o) => ({ node: o.node, g: o.g, f: o.f, path: o.path })),
-        visited: [...visitedOrder],
-        currentPath: foundPath,
-        consideredNodes: Array.from(consideredMap.values()),
-      });
-      break;
-    }
-
-    consideredMap.set(current.node, {
-      node: current.node,
-      g: current.g,
-      h: 0,
-      f: current.g,
-      status: 'CLOSED',
-    });
-
-    const updates: string[] = [];
-    for (const edge of adj[current.node] || []) {
-      if (closedSet.has(edge.to)) continue;
-      const g = current.g + edge.cost;
-
-      if (bestG[edge.to] === undefined || g < bestG[edge.to]) {
-        bestG[edge.to] = g;
-        openList = openList.filter((o) => o.node !== edge.to);
-        openList.push({
-          node: edge.to,
-          g,
-          h: 0,
-          f: g,
-          path: [...current.path, edge.to],
-        });
-        consideredMap.set(edge.to, { node: edge.to, g, h: 0, f: g, status: 'OPEN' });
-        updates.push(`${edge.to}(g=${g})`);
-      }
-    }
-
-    openList.sort((a, b) => a.g - b.g);
-
-    steps.push({
-      stepNumber: steps.length + 1,
-      currentNode: current.node,
-      action: `Expand ${current.node} (g=${current.g})`,
-      note:
-        updates.length > 0
-          ? `Expanded ${current.node} (g=${current.g}). Updated priority queue: ${updates.join(', ')}.`
-          : `Expanded ${current.node} (g=${current.g}). No lower-cost neighbors added.`,
-      frontier: openList.map((o) => ({ node: o.node, g: o.g, f: o.f, path: o.path })),
-      visited: [...visitedOrder],
-      currentPath: current.path,
-      consideredNodes: Array.from(consideredMap.values()),
-    });
-  }
-
-  const totalCost = computePathCost(adj, foundPath);
-  const optimalCost = findOptimalCost(adj, start, goal);
-
-  return {
-    algorithm: 'UCS',
     start,
     goal,
     path: foundPath,
@@ -653,9 +528,8 @@ export function executeSearch(params: {
     case 'DFS':
       return runDFS(adj, start, goal);
     case 'UCS':
-      return runUniformCostSearch(adj, start, goal);
     case 'ASTAR':
-      return runAStar(adj, heuristics, start, goal);
+      return runCostPrioritySearch(algorithm, adj, heuristics, start, goal);
     case 'HEURISTIC':
       return runHeuristicSearch(adj, heuristics, start, goal);
   }

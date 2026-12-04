@@ -17,8 +17,9 @@ Oryntra is a full-stack Personal AI Employee platform and Artificial Intelligenc
 ```text
 oryntra/
 |- client/                  # React + Vite + TypeScript frontend
+|  |- public/               # Static assets (favicon.svg)
 |  |- src/
-|  |  |- components/        # Layout, ProtectedRoute, StateBadge, TaskStateTracker, StateGraphNode
+|  |  |- components/        # Layout, OryntraLogo, ProtectedRoute, StateBadge, TaskStateTracker, StateGraphNode
 |  |  |- context/           # AuthContext, ToastContext
 |  |  |- lib/               # Axios API client, state metadata
 |  |  |- pages/             # Login, Dashboard, Tasks, Agents, Graph Representation, Audit Log
@@ -34,10 +35,11 @@ oryntra/
 |  |  |- lib/prisma.ts      # Prisma client instance
 |  |  |- middleware/auth.ts # JWT auth middleware
 |  |  |- routes/            # auth, dashboard, agents, tasks, audit, graph, search
-|  |  |- services/          # workflow state machine & BFS / DFS / A* search algorithms
+|  |  |- services/          # workflow state machine & BFS / DFS / UCS / A* / Heuristic search
 |  |  |- index.ts           # Express server entry point
 |  |- .env.example
 |  |- package.json
+|- .gitignore
 |- package.json             # Root scripts to run client + server together
 |- README.md
 ```
