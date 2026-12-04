@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="oryntra-bg" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5" />
+      <stop offset="60%" stop-color="#6366F1" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="oryntra-ring" x1="16" y1="16" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#E0E7FF" />
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="56" height="56" rx="16" fill="url(#oryntra-bg)" />
+  <circle cx="32" cy="32" r="15.5" stroke="url(#oryntra-ring)" stroke-width="3.5" stroke-opacity="0.92" />
+  <path d="M22 36L31 24L42 32" stroke="#FFFFFF" stroke-width="2.75" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="22" cy="36" r="3.2" fill="#34D399" stroke="#FFFFFF" stroke-width="1.5" />
+  <circle cx="31" cy="24" r="3.2" fill="#FBBF24" stroke="#FFFFFF" stroke-width="1.5" />
+  <circle cx="42" cy="32" r="3.5" fill="#FFFFFF" />
+</svg>

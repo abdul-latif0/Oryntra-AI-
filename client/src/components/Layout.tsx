@@ -9,8 +9,8 @@ import {
   LogOut,
   Menu,
   X,
-  Sparkles,
 } from 'lucide-react';
+import OryntraLogo from './OryntraLogo';
 
 interface LayoutProps {
   userName?: string;
@@ -35,14 +35,8 @@ export default function Layout({
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-slate-950 text-slate-100">
-      <div className="flex h-16 items-center gap-3 border-b border-slate-800 px-5">
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-600 text-white shadow-sm">
-          <Sparkles className="h-5 w-5" />
-        </div>
-        <div>
-          <div className="text-base font-semibold tracking-tight text-white">Oryntra</div>
-          <div className="text-[11px] font-medium text-slate-400">Personal AI Employee</div>
-        </div>
+      <div className="flex h-16 items-center border-b border-slate-800 px-5">
+        <OryntraLogo size="md" subtitle="Personal AI Employee" />
       </div>
 
       <nav className="flex-1 space-y-1 px-3 py-4">

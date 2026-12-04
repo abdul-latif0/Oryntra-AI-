@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
-import { Lock, Mail, Sparkles, ArrowRight } from 'lucide-react';
+import { Lock, Mail, ArrowRight } from 'lucide-react';
+import OryntraLogo from '../components/OryntraLogo';
 import { useAuth } from '../context/AuthContext';
 import { getErrorMessage } from '../lib/api';
 
@@ -34,14 +35,8 @@ export default function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4">
       <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/95 p-8 text-slate-100 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-md">
-            <Sparkles className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">Oryntra</h1>
-            <p className="text-xs text-slate-400">Personal AI Employee Platform</p>
-          </div>
+        <div className="mb-6">
+          <OryntraLogo size="lg" subtitle="Personal AI Employee Platform" />
         </div>
 
         <h2 className="text-lg font-semibold text-white">Sign in to your workspace</h2>
