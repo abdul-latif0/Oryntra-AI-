@@ -9,7 +9,7 @@ const router = Router();
 router.use(requireAuth);
 
 const searchSchema = z.object({
-  algorithm: z.enum(['BFS', 'DFS', 'ASTAR', 'HEURISTIC']),
+  algorithm: z.enum(['BFS', 'DFS', 'UCS', 'ASTAR', 'HEURISTIC']),
   start: z.string().min(1).default('A'),
   goal: z.string().min(1).default('H'),
 });

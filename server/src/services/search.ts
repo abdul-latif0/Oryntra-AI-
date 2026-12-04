@@ -1,4 +1,4 @@
-export type SearchAlgorithm = 'BFS' | 'DFS' | 'ASTAR' | 'HEURISTIC';
+export type SearchAlgorithm = 'BFS' | 'DFS' | 'UCS' | 'ASTAR' | 'HEURISTIC';
 
 export interface GraphEdgeRecord {
   fromCode: string;
@@ -516,6 +516,127 @@ function runHeuristicSearch(
   };
 }
 
+function runUniformCostSearch(adj: AdjacencyList, start: string, goal: string): SearchResult {
+  interface OpenItem {
+    node: string;
+    g: number;
+    h: number;
+    f: number;
+    path: string[];
+  }
+
+  let openList: OpenItem[] = [{ node: start, g: 0, h: 0, f: 0, path: [start] }];
+  const bestG: Record<string, number> = { [start]: 0 };
+  const closedSet = new Set<string>();
+  const visitedOrder: string[] = [];
+  const consideredMap = new Map<string, ConsideredNodeRow>();
+  consideredMap.set(start, { node: start, g: 0, h: 0, f: 0, status: 'OPEN' });
+
+  const steps: SearchStep[] = [];
+  let foundPath: string[] = [];
+
+  steps.push({
+    stepNumber: 1,
+    currentNode: null,
+    action: 'Initialize Priority Queue',
+    note: `Initialize Uniform Cost Search (UCS) priority queue with ${start} (g=0).`,
+    frontier: openList.map((o) => ({ node: o.node, g: o.g, f: o.f, path: o.path })),
+    visited: [],
+    currentPath: [],
+    consideredNodes: Array.from(consideredMap.values()),
+  });
+
+  while (openList.length > 0) {
+    openList.sort((a, b) => a.g - b.g);
+    const current = openList.shift()!;
+    if (closedSet.has(current.node)) continue;
+
+    closedSet.add(current.node);
+    visitedOrder.push(current.node);
+
+    if (current.node === goal) {
+      foundPath = current.path;
+      consideredMap.set(current.node, {
+        node: current.node,
+        g: current.g,
+        h: 0,
+        f: current.g,
+        status: 'GOAL',
+      });
+      steps.push({
+        stepNumber: steps.length + 1,
+        currentNode: current.node,
+        action: `Goal Reached (${goal})`,
+        note: `Popped ${current.node} with lowest path cost g=${current.g}. Goal reached!`,
+        frontier: openList.map((o) => ({ node: o.node, g: o.g, f: o.f, path: o.path })),
+        visited: [...visitedOrder],
+        currentPath: foundPath,
+        consideredNodes: Array.from(consideredMap.values()),
+      });
+      break;
+    }
+
+    consideredMap.set(current.node, {
+      node: current.node,
+      g: current.g,
+      h: 0,
+      f: current.g,
+      status: 'CLOSED',
+    });
+
+    const updates: string[] = [];
+    for (const edge of adj[current.node] || []) {
+      if (closedSet.has(edge.to)) continue;
+      const g = current.g + edge.cost;
+
+      if (bestG[edge.to] === undefined || g < bestG[edge.to]) {
+        bestG[edge.to] = g;
+        openList = openList.filter((o) => o.node !== edge.to);
+        openList.push({
+          node: edge.to,
+          g,
+          h: 0,
+          f: g,
+          path: [...current.path, edge.to],
+        });
+        consideredMap.set(edge.to, { node: edge.to, g, h: 0, f: g, status: 'OPEN' });
+        updates.push(`${edge.to}(g=${g})`);
+      }
+    }
+
+    openList.sort((a, b) => a.g - b.g);
+
+    steps.push({
+      stepNumber: steps.length + 1,
+      currentNode: current.node,
+      action: `Expand ${current.node} (g=${current.g})`,
+      note:
+        updates.length > 0
+          ? `Expanded ${current.node} (g=${current.g}). Updated priority queue: ${updates.join(', ')}.`
+          : `Expanded ${current.node} (g=${current.g}). No lower-cost neighbors added.`,
+      frontier: openList.map((o) => ({ node: o.node, g: o.g, f: o.f, path: o.path })),
+      visited: [...visitedOrder],
+      currentPath: current.path,
+      consideredNodes: Array.from(consideredMap.values()),
+    });
+  }
+
+  const totalCost = computePathCost(adj, foundPath);
+  const optimalCost = findOptimalCost(adj, start, goal);
+
+  return {
+    algorithm: 'UCS',
+    start,
+    goal,
+    path: foundPath,
+    totalCost,
+    nodesExpanded: visitedOrder.length,
+    expansionOrder: visitedOrder,
+    isOptimal: totalCost === optimalCost,
+    steps,
+  };
+}
+
 export function executeSearch(params: {
   algorithm: SearchAlgorithm;
   nodes: GraphNodeRecord[];
@@ -531,6 +652,8 @@ export function executeSearch(params: {
       return runBFS(adj, start, goal);
     case 'DFS':
       return runDFS(adj, start, goal);
+    case 'UCS':
+      return runUniformCostSearch(adj, start, goal);
     case 'ASTAR':
       return runAStar(adj, heuristics, start, goal);
     case 'HEURISTIC':

@@ -92,6 +92,7 @@ const ROUTES: RoutePreset[] = [
 const ALGORITHM_LABELS: Record<SearchAlgorithm, string> = {
   BFS: 'BFS',
   DFS: 'DFS',
+  UCS: 'Uniform Cost',
   ASTAR: 'A*',
   HEURISTIC: 'Heuristic Search',
 };
@@ -99,6 +100,7 @@ const ALGORITHM_LABELS: Record<SearchAlgorithm, string> = {
 const WORKING_PRINCIPLES: Record<SearchAlgorithm, string> = {
   BFS: 'Explores level by level using a FIFO queue',
   DFS: 'Explores as deep as possible first using a LIFO stack',
+  UCS: 'Expands lowest cumulative path cost g(n) first using a priority queue',
   ASTAR: 'Expands lowest f(n) = g(n) + h(n) first using a priority queue',
   HEURISTIC: 'Expands lowest heuristic h(n) first using a priority queue (Greedy Best-First)',
 };
@@ -169,15 +171,22 @@ export default function GraphPage() {
     setComparisonLoading(true);
     setError('');
     try {
-      const [graphRes, bfsRes, dfsRes, astarRes, heuristicRes] = await Promise.all([
+      const [graphRes, bfsRes, dfsRes, ucsRes, astarRes, heuristicRes] = await Promise.all([
         api.get<GraphResponse>('/graph'),
         api.post<SearchResult>('/search', { algorithm: 'BFS', start: 'A', goal: 'H' }),
         api.post<SearchResult>('/search', { algorithm: 'DFS', start: 'A', goal: 'H' }),
+        api.post<SearchResult>('/search', { algorithm: 'UCS', start: 'A', goal: 'H' }),
         api.post<SearchResult>('/search', { algorithm: 'ASTAR', start: 'A', goal: 'H' }),
         api.post<SearchResult>('/search', { algorithm: 'HEURISTIC', start: 'A', goal: 'H' }),
       ]);
       setGraphData(graphRes.data);
-      setComparisonResults([bfsRes.data, dfsRes.data, astarRes.data, heuristicRes.data]);
+      setComparisonResults([
+        bfsRes.data,
+        dfsRes.data,
+        ucsRes.data,
+        astarRes.data,
+        heuristicRes.data,
+      ]);
       setSearchResult(bfsRes.data);
       setStepIndex(0);
     } catch (err) {
@@ -417,7 +426,7 @@ export default function GraphPage() {
           Graph Representation &amp; Search Algorithms
         </h1>
         <p className="mt-0.5 text-sm text-slate-500">
-          AI Lab state-space search formulation (A–H), weighted transitions, P1–P4 workflow routes, and live BFS / DFS / A* / Heuristic Search animations.
+          AI Lab state-space search formulation (A–H), weighted transitions, P1–P4 workflow routes, and live BFS / DFS / UCS / A* / Heuristic Search animations.
         </p>
       </div>
 
@@ -648,7 +657,7 @@ export default function GraphPage() {
           <div>
             <div className="flex items-center gap-2 text-base font-semibold text-slate-900">
               <Cpu className="h-4 w-4 text-indigo-600" />
-              <span>Search Algorithms (BFS, DFS, A*, Heuristic) — Backend Execution &amp; Step Animation</span>
+              <span>Search Algorithms (BFS, DFS, UCS, A*, Heuristic) — Backend Execution &amp; Step Animation</span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
               Start = <strong>A</strong> • Goal = <strong>H</strong> (computed via <code>POST /api/search</code>)
@@ -656,7 +665,7 @@ export default function GraphPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(['BFS', 'DFS', 'ASTAR', 'HEURISTIC'] as SearchAlgorithm[]).map((algo) => (
+            {(['BFS', 'DFS', 'UCS', 'ASTAR', 'HEURISTIC'] as SearchAlgorithm[]).map((algo) => (
               <button
                 key={algo}
                 type="button"
@@ -766,9 +775,11 @@ export default function GraphPage() {
                       ? 'Frontier (Queue)'
                       : algorithm === 'DFS'
                         ? 'Frontier (Stack — Top First)'
-                        : algorithm === 'HEURISTIC'
-                          ? 'Open List (Priority Queue by h(n))'
-                          : 'Open List (Priority Queue)'}
+                        : algorithm === 'UCS'
+                          ? 'Priority Queue (Ordered by g(n))'
+                          : algorithm === 'HEURISTIC'
+                            ? 'Open List (Priority Queue by h(n))'
+                            : 'Open List (Priority Queue)'}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {currentStep.frontier.length === 0 ? (
@@ -781,9 +792,11 @@ export default function GraphPage() {
                         >
                           {algorithm === 'ASTAR'
                             ? `${item.node}(g=${item.g},h=${item.h},f=${item.f})`
-                            : algorithm === 'HEURISTIC'
-                              ? `${item.node}(h=${item.h})`
-                              : item.node}
+                            : algorithm === 'UCS'
+                              ? `${item.node}(g=${item.g})`
+                              : algorithm === 'HEURISTIC'
+                                ? `${item.node}(h=${item.h})`
+                                : item.node}
                         </span>
                       ))
                     )}
@@ -811,52 +824,57 @@ export default function GraphPage() {
                 </div>
               </div>
 
-              {/* A* / Heuristic Evaluation Table */}
-              {(algorithm === 'ASTAR' || algorithm === 'HEURISTIC') && currentStep.consideredNodes && (
-                <div className="rounded-lg border border-slate-200 bg-white p-3">
-                  <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    {algorithm === 'ASTAR'
-                      ? 'A* Evaluation Table (f = g + h)'
-                      : 'Heuristic Search Evaluation Table (Priority = h(n))'}
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left font-mono text-xs">
-                      <thead>
-                        <tr className="border-b border-slate-200 text-slate-500">
-                          <th className="pb-1.5 pr-3">Node</th>
-                          <th className="pb-1.5 pr-3">g(n)</th>
-                          <th className="pb-1.5 pr-3">h(n)</th>
-                          <th className="pb-1.5 pr-3">{algorithm === 'ASTAR' ? 'f(n)' : 'Priority'}</th>
-                          <th className="pb-1.5">Status</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {currentStep.consideredNodes.map((row) => (
-                          <tr key={row.node}>
-                            <td className="py-1.5 pr-3 font-bold text-slate-900">{row.node}</td>
-                            <td className="py-1.5 pr-3">{row.g}</td>
-                            <td className="py-1.5 pr-3">{row.h}</td>
-                            <td className="py-1.5 pr-3 font-bold text-indigo-700">{row.f}</td>
-                            <td className="py-1.5">
-                              <span
-                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
-                                  row.status === 'GOAL'
-                                    ? 'bg-emerald-100 text-emerald-800'
-                                    : row.status === 'OPEN'
-                                      ? 'bg-sky-100 text-sky-800'
-                                      : 'bg-slate-100 text-slate-600'
-                                }`}
-                              >
-                                {row.status}
-                              </span>
-                            </td>
+              {/* Priority Queue Evaluation Table (UCS / A* / Heuristic) */}
+              {(algorithm === 'UCS' || algorithm === 'ASTAR' || algorithm === 'HEURISTIC') &&
+                currentStep.consideredNodes && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-3">
+                    <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                      {algorithm === 'ASTAR'
+                        ? 'A* Evaluation Table (f = g + h)'
+                        : algorithm === 'UCS'
+                          ? 'Uniform Cost Evaluation Table (Priority = g(n))'
+                          : 'Heuristic Search Evaluation Table (Priority = h(n))'}
+                    </div>
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-left font-mono text-xs">
+                        <thead>
+                          <tr className="border-b border-slate-200 text-slate-500">
+                            <th className="pb-1.5 pr-3">Node</th>
+                            <th className="pb-1.5 pr-3">g(n)</th>
+                            {algorithm !== 'UCS' && <th className="pb-1.5 pr-3">h(n)</th>}
+                            <th className="pb-1.5 pr-3">
+                              {algorithm === 'ASTAR' ? 'f(n)' : 'Priority'}
+                            </th>
+                            <th className="pb-1.5">Status</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {currentStep.consideredNodes.map((row) => (
+                            <tr key={row.node}>
+                              <td className="py-1.5 pr-3 font-bold text-slate-900">{row.node}</td>
+                              <td className="py-1.5 pr-3">{row.g}</td>
+                              {algorithm !== 'UCS' && <td className="py-1.5 pr-3">{row.h}</td>}
+                              <td className="py-1.5 pr-3 font-bold text-indigo-700">{row.f}</td>
+                              <td className="py-1.5">
+                                <span
+                                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                                    row.status === 'GOAL'
+                                      ? 'bg-emerald-100 text-emerald-800'
+                                      : row.status === 'OPEN'
+                                        ? 'bg-sky-100 text-sky-800'
+                                        : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {row.status}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
             </div>
 
             {/* Final Result Panel */}
