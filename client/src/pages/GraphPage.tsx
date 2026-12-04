@@ -89,10 +89,18 @@ const ROUTES: RoutePreset[] = [
   },
 ];
 
+const ALGORITHM_LABELS: Record<SearchAlgorithm, string> = {
+  BFS: 'BFS',
+  DFS: 'DFS',
+  ASTAR: 'A*',
+  HEURISTIC: 'Heuristic Search',
+};
+
 const WORKING_PRINCIPLES: Record<SearchAlgorithm, string> = {
   BFS: 'Explores level by level using a FIFO queue',
   DFS: 'Explores as deep as possible first using a LIFO stack',
   ASTAR: 'Expands lowest f(n) = g(n) + h(n) first using a priority queue',
+  HEURISTIC: 'Expands lowest heuristic h(n) first using a priority queue (Greedy Best-First)',
 };
 
 const PYTHON_GRAPH_SNIPPET = `graph = {
@@ -161,14 +169,15 @@ export default function GraphPage() {
     setComparisonLoading(true);
     setError('');
     try {
-      const [graphRes, bfsRes, dfsRes, astarRes] = await Promise.all([
+      const [graphRes, bfsRes, dfsRes, astarRes, heuristicRes] = await Promise.all([
         api.get<GraphResponse>('/graph'),
         api.post<SearchResult>('/search', { algorithm: 'BFS', start: 'A', goal: 'H' }),
         api.post<SearchResult>('/search', { algorithm: 'DFS', start: 'A', goal: 'H' }),
         api.post<SearchResult>('/search', { algorithm: 'ASTAR', start: 'A', goal: 'H' }),
+        api.post<SearchResult>('/search', { algorithm: 'HEURISTIC', start: 'A', goal: 'H' }),
       ]);
       setGraphData(graphRes.data);
-      setComparisonResults([bfsRes.data, dfsRes.data, astarRes.data]);
+      setComparisonResults([bfsRes.data, dfsRes.data, astarRes.data, heuristicRes.data]);
       setSearchResult(bfsRes.data);
       setStepIndex(0);
     } catch (err) {
@@ -408,7 +417,7 @@ export default function GraphPage() {
           Graph Representation &amp; Search Algorithms
         </h1>
         <p className="mt-0.5 text-sm text-slate-500">
-          AI Lab state-space search formulation (A–H), weighted transitions, P1–P4 workflow routes, and live BFS / DFS / A* animations.
+          AI Lab state-space search formulation (A–H), weighted transitions, P1–P4 workflow routes, and live BFS / DFS / A* / Heuristic Search animations.
         </p>
       </div>
 
@@ -639,7 +648,7 @@ export default function GraphPage() {
           <div>
             <div className="flex items-center gap-2 text-base font-semibold text-slate-900">
               <Cpu className="h-4 w-4 text-indigo-600" />
-              <span>Search Algorithms (BFS, DFS, A*) — Backend Execution &amp; Step Animation</span>
+              <span>Search Algorithms (BFS, DFS, A*, Heuristic) — Backend Execution &amp; Step Animation</span>
             </div>
             <p className="mt-0.5 text-xs text-slate-500">
               Start = <strong>A</strong> • Goal = <strong>H</strong> (computed via <code>POST /api/search</code>)
@@ -647,7 +656,7 @@ export default function GraphPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {(['BFS', 'DFS', 'ASTAR'] as SearchAlgorithm[]).map((algo) => (
+            {(['BFS', 'DFS', 'ASTAR', 'HEURISTIC'] as SearchAlgorithm[]).map((algo) => (
               <button
                 key={algo}
                 type="button"
@@ -659,7 +668,7 @@ export default function GraphPage() {
                     : 'border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                {algo === 'ASTAR' ? 'A*' : algo}
+                {ALGORITHM_LABELS[algo]}
               </button>
             ))}
           </div>
@@ -757,7 +766,9 @@ export default function GraphPage() {
                       ? 'Frontier (Queue)'
                       : algorithm === 'DFS'
                         ? 'Frontier (Stack — Top First)'
-                        : 'Open List (Priority Queue)'}
+                        : algorithm === 'HEURISTIC'
+                          ? 'Open List (Priority Queue by h(n))'
+                          : 'Open List (Priority Queue)'}
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {currentStep.frontier.length === 0 ? (
@@ -770,7 +781,9 @@ export default function GraphPage() {
                         >
                           {algorithm === 'ASTAR'
                             ? `${item.node}(g=${item.g},h=${item.h},f=${item.f})`
-                            : item.node}
+                            : algorithm === 'HEURISTIC'
+                              ? `${item.node}(h=${item.h})`
+                              : item.node}
                         </span>
                       ))
                     )}
@@ -798,11 +811,13 @@ export default function GraphPage() {
                 </div>
               </div>
 
-              {/* A* g, h, f table */}
-              {algorithm === 'ASTAR' && currentStep.consideredNodes && (
+              {/* A* / Heuristic Evaluation Table */}
+              {(algorithm === 'ASTAR' || algorithm === 'HEURISTIC') && currentStep.consideredNodes && (
                 <div className="rounded-lg border border-slate-200 bg-white p-3">
                   <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                    A* Evaluation Table (f = g + h)
+                    {algorithm === 'ASTAR'
+                      ? 'A* Evaluation Table (f = g + h)'
+                      : 'Heuristic Search Evaluation Table (Priority = h(n))'}
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-left font-mono text-xs">
@@ -811,7 +826,7 @@ export default function GraphPage() {
                           <th className="pb-1.5 pr-3">Node</th>
                           <th className="pb-1.5 pr-3">g(n)</th>
                           <th className="pb-1.5 pr-3">h(n)</th>
-                          <th className="pb-1.5 pr-3">f(n)</th>
+                          <th className="pb-1.5 pr-3">{algorithm === 'ASTAR' ? 'f(n)' : 'Priority'}</th>
                           <th className="pb-1.5">Status</th>
                         </tr>
                       </thead>
@@ -848,7 +863,7 @@ export default function GraphPage() {
             <div className="rounded-xl border border-slate-200 bg-white p-4 lg:col-span-5">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
-                <span>Final Search Result ({algorithm === 'ASTAR' ? 'A*' : algorithm})</span>
+                <span>Final Search Result ({ALGORITHM_LABELS[algorithm]})</span>
               </div>
 
               <div className="mt-3 space-y-3 text-sm">
@@ -920,7 +935,7 @@ export default function GraphPage() {
                   {comparisonResults.map((row) => (
                     <tr key={row.algorithm} className="hover:bg-slate-50/70">
                       <td className="px-4 py-3 font-bold text-slate-900">
-                        {row.algorithm === 'ASTAR' ? 'A*' : row.algorithm}
+                        {ALGORITHM_LABELS[row.algorithm]}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 font-mono font-semibold text-slate-800">
                         {row.path.join(' → ')}

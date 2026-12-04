@@ -109,7 +109,7 @@ export interface GraphResponse {
   goal: StateCode;
 }
 
-export type SearchAlgorithm = 'BFS' | 'DFS' | 'ASTAR';
+export type SearchAlgorithm = 'BFS' | 'DFS' | 'ASTAR' | 'HEURISTIC';
 
 export interface FrontierEntry {
   node: string;

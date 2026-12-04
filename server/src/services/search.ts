@@ -1,4 +1,4 @@
-export type SearchAlgorithm = 'BFS' | 'DFS' | 'ASTAR';
+export type SearchAlgorithm = 'BFS' | 'DFS' | 'ASTAR' | 'HEURISTIC';
 
 export interface GraphEdgeRecord {
   fromCode: string;
@@ -395,6 +395,127 @@ function runAStar(
   };
 }
 
+function runHeuristicSearch(
+  adj: AdjacencyList,
+  heuristics: Record<string, number>,
+  start: string,
+  goal: string
+): SearchResult {
+  interface OpenItem {
+    node: string;
+    g: number;
+    h: number;
+    f: number;
+    path: string[];
+  }
+
+  const startH = heuristics[start] ?? 0;
+  const openList: OpenItem[] = [{ node: start, g: 0, h: startH, f: startH, path: [start] }];
+  const discovered = new Set<string>([start]);
+  const visitedOrder: string[] = [];
+  const consideredMap = new Map<string, ConsideredNodeRow>();
+  consideredMap.set(start, { node: start, g: 0, h: startH, f: startH, status: 'OPEN' });
+
+  const steps: SearchStep[] = [];
+  let foundPath: string[] = [];
+
+  steps.push({
+    stepNumber: 1,
+    currentNode: null,
+    action: 'Initialize Open List',
+    note: `Initialize Heuristic Search (Greedy Best-First) open list with ${start} (h=${startH}).`,
+    frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+    visited: [],
+    currentPath: [],
+    consideredNodes: Array.from(consideredMap.values()),
+  });
+
+  while (openList.length > 0) {
+    openList.sort((a, b) => (a.h !== b.h ? a.h - b.h : a.g - b.g));
+    const current = openList.shift()!;
+    visitedOrder.push(current.node);
+
+    if (current.node === goal) {
+      foundPath = current.path;
+      consideredMap.set(current.node, {
+        node: current.node,
+        g: current.g,
+        h: current.h,
+        f: current.h,
+        status: 'GOAL',
+      });
+      steps.push({
+        stepNumber: steps.length + 1,
+        currentNode: current.node,
+        action: `Goal Reached (${goal})`,
+        note: `Selected ${current.node} with lowest heuristic h=${current.h} (path cost g=${current.g}). Goal reached!`,
+        frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+        visited: [...visitedOrder],
+        currentPath: foundPath,
+        consideredNodes: Array.from(consideredMap.values()),
+      });
+      break;
+    }
+
+    consideredMap.set(current.node, {
+      node: current.node,
+      g: current.g,
+      h: current.h,
+      f: current.h,
+      status: 'CLOSED',
+    });
+
+    const added: string[] = [];
+    for (const edge of adj[current.node] || []) {
+      if (discovered.has(edge.to)) continue;
+      discovered.add(edge.to);
+      const g = current.g + edge.cost;
+      const h = heuristics[edge.to] ?? 0;
+
+      openList.push({
+        node: edge.to,
+        g,
+        h,
+        f: h,
+        path: [...current.path, edge.to],
+      });
+      consideredMap.set(edge.to, { node: edge.to, g, h, f: h, status: 'OPEN' });
+      added.push(`${edge.to}(h=${h})`);
+    }
+
+    openList.sort((a, b) => (a.h !== b.h ? a.h - b.h : a.g - b.g));
+
+    steps.push({
+      stepNumber: steps.length + 1,
+      currentNode: current.node,
+      action: `Expand ${current.node} (h=${current.h})`,
+      note:
+        added.length > 0
+          ? `Expanded ${current.node} (h=${current.h}, g=${current.g}). Enqueued undiscovered neighbor(s) ordered by h: ${added.join(', ')}.`
+          : `Expanded ${current.node} (h=${current.h}, g=${current.g}). No new undiscovered neighbors.`,
+      frontier: openList.map((o) => ({ node: o.node, g: o.g, h: o.h, f: o.f, path: o.path })),
+      visited: [...visitedOrder],
+      currentPath: current.path,
+      consideredNodes: Array.from(consideredMap.values()),
+    });
+  }
+
+  const totalCost = computePathCost(adj, foundPath);
+  const optimalCost = findOptimalCost(adj, start, goal);
+
+  return {
+    algorithm: 'HEURISTIC',
+    start,
+    goal,
+    path: foundPath,
+    totalCost,
+    nodesExpanded: visitedOrder.length,
+    expansionOrder: visitedOrder,
+    isOptimal: totalCost === optimalCost,
+    steps,
+  };
+}
+
 export function executeSearch(params: {
   algorithm: SearchAlgorithm;
   nodes: GraphNodeRecord[];
@@ -412,5 +533,7 @@ export function executeSearch(params: {
       return runDFS(adj, start, goal);
     case 'ASTAR':
       return runAStar(adj, heuristics, start, goal);
+    case 'HEURISTIC':
+      return runHeuristicSearch(adj, heuristics, start, goal);
   }
 }

@@ -107,3 +107,4 @@ npm run dev
   - **BFS**: `A B C D F E G H` | Path `A → B → C → F → H` | Cost `9 min` | `8` expanded | Optimal: `Yes`
   - **DFS**: `A B C D E F H` | Path `A → B → C → D → E → F → H` | Cost `20 min` | `7` expanded | Optimal: `No`
   - **A\***: `A B C F H` | Path `A → B → C → F → H` | Cost `9 min` | `5` expanded | Optimal: `Yes`
+  - **Heuristic Search (Greedy Best-First)**: `A B C F H` | Path `A → B → C → F → H` | Cost `9 min` | `5` expanded | Optimal: `Yes`
